@@ -44,9 +44,9 @@ You can come back to Setup at any time to switch installations or replace your k
 
 ### Existing addons
 
-Addons already present in your WoW folder show **Installed outside CurseDeck** in their expanded details. CurseDeck lists their names and versions and leaves their files in place.
+Addons already present in your WoW folder show **Installed outside CurseDeck** in their expanded details. You can uninstall them even without a CurseForge API key.
 
-**My addons → Check for updates** also recognises existing addons. CurseDeck fingerprints each folder the way the CurseForge app does and asks CurseForge which release it is. An addon that matches a release exactly is listed as **Recognised on CurseForge** and can be updated like one CurseDeck installed: updating replaces its folders with the new release. Nothing on disk changes until you choose to update. Folders that were edited or come from elsewhere do not match and are left alone.
+**My addons → Check for updates** also recognises existing addons. CurseDeck fingerprints each folder the way the CurseForge app does and asks CurseForge which release it is. An addon that matches a release exactly is listed as **Recognised on CurseForge** and can be updated like one CurseDeck installed. Updating replaces its folders with the new release. The update check itself leaves addon files in place.
 
 For addons such as Baganator and Syndicator that disable third-party downloads on CurseForge, use **Update** or **Update all** as usual. CurseDeck checks for a matching ZIP in Downloads, in the project's linked GitHub releases, and in its recent stable releases on Wago. It verifies the archive size and checksums against the CurseForge release for your WoW edition before replacing addon folders and recording the new CurseForge file ID.
 
@@ -64,14 +64,15 @@ Typing the key with the Deck's on-screen keyboard is error-prone, so save it in 
 
 Your key is saved locally in Decky's plugin settings and is only sent to `api.curseforge.com`. Never share it.
 
-## Install and update addons
+## Install, update, and uninstall addons
 
-Close WoW before installing or updating addons.
+Close WoW before installing, updating, or uninstalling addons.
 
 - **Find addons:** Search by name, browse the results, and select **Install**. CurseDeck also installs required dependencies.
 - **My addons → Check for updates:** Look for newer stable releases of addons managed by CurseDeck.
 - **Update / Update all:** Install an individual update or all available updates.
 - **Repair / reinstall:** Expand a managed addon's details to restore its current release.
+- **Uninstall** removes the selected addon after you confirm. For a managed or recognised addon, this includes all folders registered to that project. For an addon installed outside CurseDeck, it removes the selected folder. Separately installed dependencies and saved settings in `WTF` stay in place.
 
 CurseDeck checks download integrity and stages addon files before replacing managed folders. Updates preserve your WoW `WTF` settings. Personal changes inside a managed addon's own folder are replaced during updates.
 

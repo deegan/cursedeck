@@ -41,6 +41,41 @@ class LocalAddonTests(unittest.TestCase):
         self.assertEqual(self.manager.installed()['localAddons'], [])
         self.assertFalse((self.wow / 'Interface').exists())
 
+    def test_uninstall_local_folder_by_name_offline(self):
+        target = self.addon('123')
+        other = self.addon('Example')
+        self.manager.configure_local(str(self.wow))
+        with patch.object(self.manager, 'client', side_effect=AssertionError('unexpected network client')):
+            result = self.manager.uninstall(str(target.parent), '123')
+        self.assertFalse(target.exists())
+        self.assertEqual([addon['folder'] for addon in result['localAddons']], [other.name])
+        self.assertFalse((other.parent / '.cursedeck.json').exists())
+
+    def test_uninstall_linked_folder_preserves_its_target(self):
+        other = self.base / 'external'
+        other.mkdir()
+        (other / 'Link.toc').write_text('external addon')
+        addons = self.wow / 'Interface/AddOns'
+        addons.mkdir(parents=True)
+        link = addons / 'Link'
+        link.symlink_to(other, target_is_directory=True)
+        self.manager.configure_local(str(self.wow))
+        self.assertEqual(self.manager.uninstall(str(addons), 'Link')['unmanaged'], [])
+        self.assertFalse(link.is_symlink())
+        self.assertEqual((other / 'Link.toc').read_text(), 'external addon')
+
+    def test_uninstall_requires_current_library_and_top_level_folder(self):
+        folder = self.addon()
+        hidden = folder.parent / '.private'
+        hidden.mkdir()
+        self.manager.configure_local(str(self.wow))
+        for root, target in [(self.base, folder.name), (folder.parent, str(folder)),
+                             (folder.parent, '../AddOns/Example'), (folder.parent, hidden.name)]:
+            with self.subTest(root=root, target=target), self.assertRaises(UserError):
+                self.manager.uninstall(str(root), target)
+        self.assertTrue(folder.is_dir())
+        self.assertTrue(hidden.is_dir())
+
     def test_case_insensitive_addon_directory(self):
         folder = self.wow / 'interface/addons/Example'
         folder.mkdir(parents=True)

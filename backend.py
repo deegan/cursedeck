@@ -277,6 +277,12 @@ def validate_registry(state):
         raise UserError('The CurseDeck addon registry is invalid. Restore its backup before continuing.') from None
 
 
+def unmanaged_folders(root, state):
+    managed = {folder.casefold() for addon in state['addons'].values() for folder in addon['folders']}
+    return sorted(p.name for p in (root.iterdir() if root.exists() else [])
+                  if not p.name.startswith('.') and p.name.casefold() not in managed and p.is_dir())
+
+
 class Manager:
     def __init__(self, settings_dir, client_factory=Client, downloads=None):
         self.client_factory = client_factory
@@ -530,15 +536,51 @@ class Manager:
                     except UserError as error:
                         item['error'] = str(error)
                 result.append(item)
-            managed = {f.casefold() for m in state['addons'].values() for f in m['folders']}
-            unmanaged = sorted(p.name for p in (root.iterdir() if root.exists() else []) if p.is_dir()
-                               and not p.name.startswith('.') and p.name.casefold() not in managed)
+            unmanaged = unmanaged_folders(root, state)
             from local_addons import read_addon
             local = [read_addon(root / name, Path(self.settings()['path']).name) for name in unmanaged]
             library = {'addons': result, 'unmanaged': unmanaged, 'localAddons': local, 'path': str(root)}
             if matching is not None:
                 library['matching'] = matching
             return library
+
+    def uninstall(self, library_path, target):
+        """Remove a registered project by ID or a single local addon by folder name."""
+        with self.lock:
+            root, state = self.state()
+            if str(root) != library_path:
+                raise UserError('The selected WoW installation changed. Refresh your addons and try again.')
+            if type(target) is int:
+                record = state['addons'].get(str(target))
+                if record is None:
+                    raise UserError('This addon is no longer registered. Refresh your addons and try again.')
+                owned = {folder.casefold() for folder in record['folders']}
+                paths = sorted(p for p in root.iterdir() if p.name.casefold() in owned)
+                if len({p.name.casefold() for p in paths}) != len(paths):
+                    raise UserError('Multiple folders match this addon. Resolve the duplicate names before uninstalling.')
+                if any(not p.is_symlink() and not p.is_dir() for p in paths):
+                    raise UserError('A file has replaced an addon folder. Move it aside before uninstalling.')
+            elif isinstance(target, str) and target in unmanaged_folders(root, state):
+                paths = [root / target]
+            else:
+                raise UserError('This local addon is no longer listed. Refresh your addons and try again.')
+
+            # Move the entries themselves so symlink targets stay in place. Keep all folders
+            # recoverable until the last move and the registry write have both succeeded.
+            with tempfile.TemporaryDirectory(prefix='.cursedeck-', dir=root) as temp:
+                moved = []
+                try:
+                    for path in paths:
+                        os.replace(path, Path(temp) / path.name)
+                        moved.append(path)
+                    if type(target) is int:
+                        del state['addons'][str(target)]
+                        atomic_json(root / '.cursedeck.json', state)
+                except BaseException:
+                    for path in reversed(moved):
+                        os.replace(Path(temp) / path.name, path)
+                    raise
+            return self.installed()
 
     def restricted_archive(self, mod, file, selected, dependency):
         from addon_releases import (download_release_asset, find_release_asset, github_repository,

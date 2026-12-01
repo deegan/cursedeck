@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { forgetAll, peek, remembered, usePersistentState } from './persistentState';
 import { Installed, Library, canUpdate, keepChecked, syncSummary } from './library';
-import { ButtonItem, DialogButton, DropdownItem, Navigation, PanelSection, PanelSectionRow, TextField, ToggleField, staticClasses } from '@decky/ui';
+import { ButtonItem, ConfirmModal, DialogButton, DropdownItem, Navigation, PanelSection, PanelSectionRow, TextField, ToggleField, showModal, staticClasses } from '@decky/ui';
 import { callable, definePlugin, toaster, openFilePicker, FileSelectionType } from '@decky/api';
 import { PluginUpdate, requestPluginUpdate, deckyInstallerBridge } from './pluginUpdates';
 import { editionFor, installationOptions } from './installations';
@@ -30,6 +30,7 @@ const search = callable<[string, number], Reply<Mod[]>>('search');
 const installed = callable<[boolean], Reply<Library>>('installed');
 const install = callable<[number], Reply<Library>>('install');
 const installDownload = callable<[number, string], Reply<Library>>('install_download');
+const uninstall = callable<[string, number | string], Reply<Library>>('uninstall');
 async function unwrap<T>(promise: Promise<Reply<T>>): Promise<T> {
   const reply = await promise;
   if (!reply.ok) throw new Error(reply.error);
@@ -127,12 +128,27 @@ function Content() {
     const next = await unwrap(install(id));
     setLibrary(keepChecked(peek<Library>('library') ?? library, next)); setNotice('Addon and required dependencies installed.');
   }
-  const addonAction = (label: string, id: number) => <DialogButton disabled={!!busy}
+  const cardButton = (label: string, onClick: () => void) => <DialogButton disabled={!!busy}
     style={{ width: '100%', minWidth: 0, padding: '6px 8px', fontSize: 13, boxSizing: 'border-box' }}
-    onClick={() => void run(label + '…', () => add(id))}>{label}</DialogButton>;
-  const smallButton = (label: string, action: () => Promise<void>) => <DialogButton disabled={!!busy}
-    style={{ width: '100%', minWidth: 0, padding: '6px 8px', fontSize: 13, boxSizing: 'border-box', marginTop: 6 }}
-    onClick={() => void run(label + '…', action)}>{label}</DialogButton>;
+    onClick={onClick}>{label}</DialogButton>;
+  const addonAction = (label: string, id: number) => cardButton(label, () => void run(label + '…', () => add(id)));
+  function uninstallAction(name: string, target: number | string) {
+    const root = library.path;
+    if (!root) return null;
+    return cardButton('Uninstall', () => {
+      const description = typeof target === 'string'
+        ? `Remove the folder “${target}” from ${root}?`
+        : `Remove all folders registered to this addon from ${root}?`;
+      showModal(<ConfirmModal strTitle={`Uninstall ${name}?`}
+        strDescription={<span style={{overflowWrap:'anywhere'}}>{description} Your saved WoW settings will be kept.</span>}
+        strOKButtonText="Uninstall" strCancelButtonText="Cancel" bDestructiveWarning
+        onOK={() => void run(`Uninstalling ${name}…`, async () => {
+          const next = await unwrap(uninstall(root, target));
+          setLibrary(keepChecked(peek<Library>('library') ?? library, next));
+          setNotice(`${name} uninstalled.`);
+        })} />);
+    });
+  }
   async function installDownloaded(mod: Installed) {
     let selected;
     try {
@@ -264,10 +280,15 @@ function Content() {
       {button('Search', () => browse(0), !settings?.path || !settings?.hasKey || !settings?.flavor)}
       {searched && !results.length && <p>No addons found for this search and edition.</p>}
       {results.length > 0 && <p style={{fontSize:12, color:'#b8bfc9'}}>Select an addon to show its description.</p>}
-      {results.map(mod => <AddonCard key={mod.id} name={mod.name} icon={mod.logo || ''}
-        action={addonAction(library.addons.some(a => a.id === mod.id) ? 'Update / repair' : 'Install', mod.id)}>
-        {mod.summary || 'No description available.'}
-      </AddonCard>)}
+      {results.map(mod => {
+        const isInstalled = library.addons.some(a => a.id === mod.id);
+        return <AddonCard key={mod.id} name={mod.name} icon={mod.logo || ''} action={<>
+          {addonAction(isInstalled ? 'Update / repair' : 'Install', mod.id)}
+          {isInstalled && uninstallAction(mod.name, mod.id)}
+        </>}>
+          {mod.summary || 'No description available.'}
+        </AddonCard>;
+      })}
       {offset > 0 && button('Previous page', () => browse(offset - 20))}
       {results.length === 20 && button('Next page', () => browse(offset + 20))}
     </PanelSection>}
@@ -294,22 +315,27 @@ function Content() {
       {library.addons.map(mod => <AddonCard key={mod.id} name={mod.name} icon={mod.logo || ''} version={mod.version}
         status={[mod.missing && 'Files missing', mod.error && 'Needs attention', mod.update && 'Update available'].filter(Boolean).join(' · ')}
         warning={mod.missing || !!mod.error}
-        action={canUpdate(mod) ? addonAction('Update', mod.id) : undefined}>
+        action={<>
+          {canUpdate(mod) && addonAction('Update', mod.id)}
+          {uninstallAction(mod.name, mod.id)}
+        </>}>
         <div>{mod.adopted ? 'Recognised on CurseForge; updates through CurseDeck replace its folders' : 'Managed by CurseDeck'}</div>
         {mod.update && <div style={{marginTop:6}}>Available: {mod.update}</div>}
-        {mod.blocked && mod.update && smallButton('Install an existing ZIP', () => installDownloaded(mod))}
+        {mod.blocked && mod.update && <div style={{marginTop:6}}>{cardButton('Install an existing ZIP',
+          () => void run('Install an existing ZIP…', () => installDownloaded(mod)))}</div>}
         {mod.error && <div style={{marginTop:6, color:'#ffb4a9'}}>{mod.error}</div>}
         {!mod.update && !mod.blocked && <div style={{marginTop:8}}>{addonAction('Repair / reinstall', mod.id)}</div>}
       </AddonCard>)}
       {(library.localAddons ?? []).map(addon => <AddonCard key={addon.folder} name={addon.name} icon="" version={addon.version}
-        status={addon.error ? 'Needs attention' : undefined} warning={!!addon.error}>
+        status={addon.error ? 'Needs attention' : undefined} warning={!!addon.error}
+        action={uninstallAction(addon.name, addon.folder)}>
         <div>Installed outside CurseDeck</div>
         <div style={{marginTop:6}}>Folder: {addon.folder}</div>
         {addon.notes && <div style={{marginTop:6}}>{addon.notes}</div>}
         {addon.error && <div style={{marginTop:6, color:'#ffb4a9'}}>{addon.error}</div>}
       </AddonCard>)}
       {!!library.unmanaged.length && <p>{library.matching
-        ? 'These folders do not match a CurseForge release, for example because files were changed or the addon comes from elsewhere. They are left untouched.'
+        ? 'These folders do not match a CurseForge release, so CurseDeck cannot check them for updates.'
         : 'Check for updates recognises addons installed another way and checks them too.'}</p>}
     </PanelSection>}
   </>;

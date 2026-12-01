@@ -52,6 +52,6 @@ export function AddonCard({ name, icon, version, status, warning, children, acti
     </DialogButton>
     {expanded && <div style={{ padding: '10px 12px', borderTop: '1px solid #59616e',
       fontSize: 13, lineHeight: 1.4, overflowWrap: 'anywhere' }}>{children}</div>}
-    {action && <div style={{ padding: '0 12px 10px' }}>{action}</div>}
+    {action && <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '0 12px 10px' }}>{action}</div>}
   </div>;
 }

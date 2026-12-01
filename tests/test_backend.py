@@ -57,6 +57,44 @@ class BackendTests(unittest.TestCase):
             self.manager.install(10)
         self.assertEqual((self.addons / 'Example' / 'personal.lua').read_text(), 'mine')
 
+    def test_uninstall_removes_only_the_selected_projects_folders(self):
+        for folder in ('Example', 'Example_Config', 'Library'):
+            (self.addons / folder).mkdir()
+        saved = self.wow / 'WTF/Account/Player/SavedVariables/Example.lua'
+        saved.parent.mkdir(parents=True)
+        saved.write_text('settings')
+        registry = self.addons / '.cursedeck.json'
+        atomic_json(registry, {'flavor': 517, 'addons': {
+            '10': {'id': 10, 'name': 'Example', 'fileId': 20, 'version': '2', 'adopted': True,
+                   'folders': ['Example', 'Example_Config', 'AlreadyMissing']},
+            '11': {'id': 11, 'name': 'Library', 'fileId': 30, 'version': '1', 'folders': ['Library']}}})
+        result = self.manager.uninstall(str(self.addons), 10)
+        self.assertEqual([addon['id'] for addon in result['addons']], [11])
+        self.assertEqual(result['unmanaged'], [])
+        self.assertEqual(set(json.loads(registry.read_text())['addons']), {'11'})
+        self.assertFalse((self.addons / 'Example').exists())
+        self.assertFalse((self.addons / 'Example_Config').exists())
+        self.assertTrue((self.addons / 'Library').is_dir())
+        self.assertEqual(saved.read_text(), 'settings')
+        self.assertEqual(self.client.mock_calls, [])
+
+    def test_uninstall_restores_folders_if_saving_registry_fails(self):
+        self.manager.install(10)
+        registry = self.addons / '.cursedeck.json'
+        before = registry.read_bytes()
+        with patch('backend.atomic_json', side_effect=OSError('disk full')):
+            with self.assertRaises((OSError, UserError)):
+                self.manager.uninstall(str(self.addons), 10)
+        self.assertEqual(registry.read_bytes(), before)
+        self.assertEqual((self.addons / 'Example/core.lua').read_text(), 'new')
+
+    def test_local_uninstall_cannot_remove_a_now_managed_folder(self):
+        self.manager.install(10)
+        with self.assertRaises(UserError):
+            self.manager.uninstall(str(self.addons), 'Example')
+        self.assertTrue((self.addons / 'Example/core.lua').is_file())
+        self.assertEqual(self.manager.installed()['addons'][0]['id'], 10)
+
     def test_folder_bundled_by_another_managed_project_is_taken_over(self):
         for folder in ('Example', 'Other'):
             (self.addons / folder).mkdir()

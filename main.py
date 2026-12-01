@@ -63,6 +63,9 @@ class Plugin:
     async def install(self, mod_id):
         return await self._call('install', mod_id)
 
+    async def uninstall(self, library_path, target):
+        return await self._call('uninstall', library_path, target)
+
     async def install_download(self, mod_id, path):
         return await self._call('install', mod_id, path)
 
