@@ -72,7 +72,7 @@ Close WoW before installing, updating, or uninstalling addons.
 - **My addons → Check for updates:** Look for newer stable releases of addons managed by CurseDeck.
 - **Update / Update all:** Install an individual update or all available updates.
 - **Repair / reinstall:** Expand a managed addon's details to restore its current release.
-- **Uninstall** removes the selected addon after you confirm. For a managed or recognised addon, this includes all folders registered to that project. For an addon installed outside CurseDeck, it removes the selected folder. Separately installed dependencies and saved settings in `WTF` stay in place.
+- To **uninstall**, select the addon to expand its details, choose **Uninstall**, and confirm. For a managed or recognised addon, this removes all folders registered to that project. For an addon installed outside CurseDeck, it removes the selected folder. Separately installed dependencies and saved settings in `WTF` stay in place.
 
 CurseDeck checks download integrity and stages addon files before replacing managed folders. Updates preserve your WoW `WTF` settings. Personal changes inside a managed addon's own folder are replaced during updates.
 

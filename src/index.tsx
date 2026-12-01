@@ -135,7 +135,7 @@ function Content() {
   function uninstallAction(name: string, target: number | string) {
     const root = library.path;
     if (!root) return null;
-    return cardButton('Uninstall', () => {
+    const confirmUninstall = () => {
       const description = typeof target === 'string'
         ? `Remove the folder “${target}” from ${root}?`
         : `Remove all folders registered to this addon from ${root}?`;
@@ -147,7 +147,8 @@ function Content() {
           setLibrary(keepChecked(peek<Library>('library') ?? library, next));
           setNotice(`${name} uninstalled.`);
         })} />);
-    });
+    };
+    return <div style={{marginTop:8}}>{cardButton('Uninstall', confirmUninstall)}</div>;
   }
   async function installDownloaded(mod: Installed) {
     let selected;
@@ -282,11 +283,10 @@ function Content() {
       {results.length > 0 && <p style={{fontSize:12, color:'#b8bfc9'}}>Select an addon to show its description.</p>}
       {results.map(mod => {
         const isInstalled = library.addons.some(a => a.id === mod.id);
-        return <AddonCard key={mod.id} name={mod.name} icon={mod.logo || ''} action={<>
-          {addonAction(isInstalled ? 'Update / repair' : 'Install', mod.id)}
-          {isInstalled && uninstallAction(mod.name, mod.id)}
-        </>}>
+        return <AddonCard key={mod.id} name={mod.name} icon={mod.logo || ''}
+          action={addonAction(isInstalled ? 'Update / repair' : 'Install', mod.id)}>
           {mod.summary || 'No description available.'}
+          {isInstalled && uninstallAction(mod.name, mod.id)}
         </AddonCard>;
       })}
       {offset > 0 && button('Previous page', () => browse(offset - 20))}
@@ -315,24 +315,22 @@ function Content() {
       {library.addons.map(mod => <AddonCard key={mod.id} name={mod.name} icon={mod.logo || ''} version={mod.version}
         status={[mod.missing && 'Files missing', mod.error && 'Needs attention', mod.update && 'Update available'].filter(Boolean).join(' · ')}
         warning={mod.missing || !!mod.error}
-        action={<>
-          {canUpdate(mod) && addonAction('Update', mod.id)}
-          {uninstallAction(mod.name, mod.id)}
-        </>}>
+        action={canUpdate(mod) && addonAction('Update', mod.id)}>
         <div>{mod.adopted ? 'Recognised on CurseForge; updates through CurseDeck replace its folders' : 'Managed by CurseDeck'}</div>
         {mod.update && <div style={{marginTop:6}}>Available: {mod.update}</div>}
         {mod.blocked && mod.update && <div style={{marginTop:6}}>{cardButton('Install an existing ZIP',
           () => void run('Install an existing ZIP…', () => installDownloaded(mod)))}</div>}
         {mod.error && <div style={{marginTop:6, color:'#ffb4a9'}}>{mod.error}</div>}
         {!mod.update && !mod.blocked && <div style={{marginTop:8}}>{addonAction('Repair / reinstall', mod.id)}</div>}
+        {uninstallAction(mod.name, mod.id)}
       </AddonCard>)}
       {(library.localAddons ?? []).map(addon => <AddonCard key={addon.folder} name={addon.name} icon="" version={addon.version}
-        status={addon.error ? 'Needs attention' : undefined} warning={!!addon.error}
-        action={uninstallAction(addon.name, addon.folder)}>
+        status={addon.error ? 'Needs attention' : undefined} warning={!!addon.error}>
         <div>Installed outside CurseDeck</div>
         <div style={{marginTop:6}}>Folder: {addon.folder}</div>
         {addon.notes && <div style={{marginTop:6}}>{addon.notes}</div>}
         {addon.error && <div style={{marginTop:6, color:'#ffb4a9'}}>{addon.error}</div>}
+        {uninstallAction(addon.name, addon.folder)}
       </AddonCard>)}
       {!!library.unmanaged.length && <p>{library.matching
         ? 'These folders do not match a CurseForge release, so CurseDeck cannot check them for updates.'

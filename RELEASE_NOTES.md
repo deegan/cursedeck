@@ -1,1 +1,1 @@
-Every installed addon now has an **Uninstall** button in **My addons**, including addons you installed by hand. Confirm removal from the selected WoW installation to uninstall it. This works offline and keeps your saved WoW settings and separately installed dependencies.
+Select an installed addon to reveal **Uninstall** in its expanded details. Collapsing the addon hides the button again. This applies in both **My addons** and **Find addons**.
