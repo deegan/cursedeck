@@ -167,6 +167,23 @@ def download_release_asset(url, limit):
     return _read(url, min(limit, MAX_DOWNLOAD))
 
 
+def _inertia_page(text):
+    """Return the Inertia page object Wago embeds in its HTML.
+
+    Decky bundles html.unescape but omits html.parser. Newer Inertia versions put
+    the page JSON in <script data-page="app" type="application/json">; older ones
+    put it HTML-escaped in a data-page attribute on the app div.
+    """
+    match = re.search(r"""<script\b[^<>]*?\sdata-page\s*=\s*(?:"app"|'app'|app)(?=[\s/>])[^<>]*>(.*?)</script\s*>""",
+                      text, re.IGNORECASE | re.DOTALL)
+    if match:
+        return json.loads(match[1])
+    match = re.search(r"""<div\b[^<>]*?\sdata-page\s*=\s*(?:"([^"]*)"|'([^']*)')""", text, re.IGNORECASE)
+    if match:
+        return json.loads(unescape(match[1] or match[2] or ''))
+    raise ValueError()
+
+
 def wago_release_zip(slug, file):
     if not isinstance(slug, str) or not re.fullmatch(r'[a-z0-9-]+', slug) or not _usable_archive(file):
         return None
@@ -174,13 +191,7 @@ def wago_release_zip(slug, file):
     if data is None:
         return None
     try:
-        # Decky bundles html.unescape but omits html.parser. Wago embeds the
-        # JSON listing in one quoted data-page attribute on its app div.
-        match = re.search(r"""<div\b[^<>]*?\sdata-page\s*=\s*(?:"([^"]*)"|'([^']*)')""",
-                          data.decode('utf-8'), re.IGNORECASE)
-        if not match:
-            raise ValueError()
-        props = json.loads(unescape(match[1] or match[2] or ''))['props']
+        props = _inertia_page(data.decode('utf-8'))['props']
         if props['addon']['slug'] != slug:
             return None
         releases = props['releases']['data']

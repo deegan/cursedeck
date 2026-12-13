@@ -108,9 +108,20 @@ class WagoReleaseTests(unittest.TestCase):
                                 {'algo': 2, 'value': hashlib.md5(self.data).hexdigest()}]}
         self.release = {'stability': 'stable', 'label': '868', 'size': len(self.data), 'download_link': self.url}
 
-    def page(self, *releases, slug='baganator'):
+    def page(self, *releases, slug='baganator', legacy=False):
         payload = {'props': {'addon': {'slug': slug}, 'releases': {'data': releases}}}
-        return ('<div id="app" data-page="' + html.escape(json.dumps(payload)) + '"></div>').encode()
+        if legacy:
+            return ('<div id="app" data-page="' + html.escape(json.dumps(payload)) + '"></div>').encode()
+        # Current Inertia: escaped slashes keep '</script>' out of the JSON body.
+        body = json.dumps(payload).replace('/', '\\/')
+        return ('<script>var x = "</div>";</script><div id="app"></div>'
+                '<script data-page="app" type="application/json">' + body + '</script>').encode()
+
+    def test_reads_script_and_legacy_attribute_listings(self):
+        for legacy in (False, True):
+            with self.subTest(legacy=legacy), \
+                    patch('addon_releases._read', side_effect=[self.page(self.release, legacy=legacy), self.data]):
+                self.assertEqual(wago_release_zip('baganator', self.file), self.data)
 
     def test_signed_link_and_verified_bytes(self):
         with patch('addon_releases._read', side_effect=[self.page(self.release), self.data]) as read:

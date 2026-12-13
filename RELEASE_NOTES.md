@@ -1,1 +1,1 @@
-Select an installed addon to reveal **Uninstall** in its expanded details. Collapsing the addon hides the button again. This applies in both **My addons** and **Find addons**.
+Restricted addons from Wago update again. Wago changed how its release pages embed the release list, so CurseDeck could not find verified ZIPs and updates such as Baganator and Syndicator failed. CurseDeck now reads both the new and the previous page format.
